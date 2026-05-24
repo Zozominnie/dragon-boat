@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dragon Boat Festival Matching Game</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #fff9c4 0%, #e0f7fa 100%);
+        }
+
+        /* Top Progress Bar Area */
+        .header-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 70px;
+            background: rgba(255, 255, 255, 0.85);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            z-index: 100;
+        }
+
+        .title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #2e7d32;
+            margin-bottom: 5px;
+        }
+
+        .progress-container {
+            width: 60%;
+            max-width: 500px;
+            height: 16px;
+            background-color: #e0e0e0;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 2px solid #81c784;
+        }
+
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+            background-color: #4caf50;
+            transition: width 0.4s ease;
+        }
+
+        /* Game Arena */
+        .game-arena {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            overflow: hidden;
+            padding-top: 70px; /* Leave space for header */
+        }
+
+        /* Floating Items */
+        .floating-item {
+            position: absolute;
+            width: auto;
+            min-width: 90px;
+            height: 90px;
+            cursor: grab;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: transform 0.1s ease;
+            z-index: 5;
+            font-weight: bold;
+            text-align: center;
+            background: transparent;
+            border: none;
+            box-shadow: none;
+        }
+        .floating-item:active {
+            cursor: grabbing;
+            transform: scale(1.2);
+            z-index: 100;
+        }
+
+        .word-item {
+            color: #d84315; 
+            font-size: 20px;
+            white-space: nowrap;
+        }
+
+        .picture-item {
+            font-size: 60px; 
+        }
+
+        /* Success Animation */
+        @keyframes popOut {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0); opacity: 0; }
+        }
+        .matched {
+            animation: popOut 0.5s forwards;
+            pointer-events: none;
+        }
+
+        /* Confetti Effect */
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #f00;
+            opacity: 0.8;
+            z-index: 99;
+            pointer-events: none;
+            animation: fall linear infinite;
+        }
+        @keyframes fall {
+            0% { transform: translateY(-20px) rotate(0deg); }
+            100% { transform: translateY(100vh) rotate(360deg); }
+        }
+        
+        /* Win Overlay */
+        .victory-screen {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            color: white;
+            font-size: 48px;
+            font-weight: bold;
+            text-align: center;
+            padding: 20px;
+        }
+        .restart-btn {
+            margin-top: 30px;
+            padding: 15px 35px;
+            font-size: 24px;
+            background: #4caf50;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(76, 175, 80, 0.4);
+            transition: transform 0.2s;
+        }
+        .restart-btn:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header-container">
+        <div class="title">Dragon Boat Festival Matching Challenge 🐉 Challenge</div>
+        <div class="progress-container">
+            <div id="progress-bar" class="progress-bar"></div>
+        </div>
+    </div>
+
+    <div id="game-arena" class="game-arena">
+        </div>
+
+    <div id="victory-screen" class="victory-screen">
+        <div id="victory-message">Excellent Work! 🎉<br>All Vocabulary Matched!</div>
+        <button class="restart-btn" onclick="window.location.reload()">Play Again</button>
+    </div>
+
+    <script>
+        const gameItems = [
+            { id: "dragon", text: "dragon", type: "word" },
+            { id: "dragon", text: "🐉", type: "picture" },
+            { id: "boat", text: "boat", type: "word" },
+            { id: "boat", text: "⛵", type: "picture" },
+            { id: "dragon_boat", text: "dragon boat", type: "word" },
+            { id: "dragon_boat", text: "🛶", type: "picture" },
+            { id: "rice", text: "rice", type: "word" },
+            { id: "rice", text: "🍚", type: "picture" },
+            { id: "dumpling", text: "dumpling", type: "word" },
+            { id: "dumpling", text: "🥟", type: "picture" },
+            { id: "zongzi", text: "rice dumpling (zongzi)", type: "word" },
+            { id: "zongzi", text: "🍙", type: "picture" }, 
+            { id: "egg", text: "egg", type: "word" },
+            { id: "egg", text: "🥚", type: "picture" },
+            { id: "stand_egg", text: "stand an egg", type: "word" },
+            { id: "stand_egg", text: "🧍‍♂️🥚", type: "picture" },
+            { id: "sachet", text: "sachet", type: "word" },
+            { id: "sachet", text: "👛", type: "picture" }
+        ];
+
+        const totalMatchesNeeded = gameItems.length / 2;
+        let score = 0;
+        
+        let audioCtx = null;
+        let drumInterval = null;
+
+        function initAudio() {
+            if (audioCtx) return; 
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            startDrumLoop();
+        }
+
+        function playDrum(pitch = 70, duration = 0.15, volume = 0.4) {
+            if (!audioCtx) return;
+            let osc = audioCtx.createOscillator();
+            let gainNode = audioCtx.createGain();
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            osc.type = 'triangle'; 
+            osc.frequency.setValueAtTime(pitch, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            
+            gainNode.gain.setValueAtTime(volume, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + duration);
+            
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        function playSuccessSound() {
+            if (!audioCtx) return;
+            let notes = [523.25, 659.25, 783.99, 1046.50]; 
+            notes.forEach((freq, index) => {
+                setTimeout(() => {
+                    let osc = audioCtx.createOscillator();
+                    let gainNode = audioCtx.createGain();
+                    osc.connect(gainNode);
+                    gainNode.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.value = freq;
+                    gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.3);
+                }, index * 80);
+            });
+        }
+
+        function startDrumLoop() {
+            let beatCount = 0;
+            drumInterval = setInterval(() => {
+                if (beatCount % 4 === 0) {
+                    playDrum(75, 0.25, 0.4); 
+                } else if (beatCount % 4 === 2) {
+                    playDrum(65, 0.18, 0.25); 
+                } else {
+                    playDrum(55, 0.12, 0.15);  
+                }
+                beatCount++;
+            }, 450); 
+        }
+
+        function playVictoryRoll() {
+            clearInterval(drumInterval);
+            let rollCount = 0;
+            let roll = setInterval(() => {
+                playDrum(80 + (rollCount % 4) * 5, 0.08, 0.4);
+                rollCount++;
+                if (rollCount > 30) {
+                    clearInterval(roll);
+                    setTimeout(() => { playDrum(45, 0.8, 0.8); }, 50);
+                }
+            }, 60);
+        }
+
+        function initArena() {
+            const arena = document.getElementById('game-arena');
+            const arenaWidth = arena.clientWidth || window.innerWidth;
+            const arenaHeight = arena.clientHeight || window.innerHeight;
+            
+            gameItems.forEach(item => {
+                const el = document.createElement('div');
+                el.classList.add('floating-item');
+                el.classList.add(item.type === 'word' ? 'word-item' : 'picture-item');
+                el.innerText = item.text;
+                el.dataset.id = item.id;
+                el.dataset.type = item.type;
+
+                // Randomly disperse across the single screen space safely
+                let startX = Math.random() * (arenaWidth - 160) + 20;
+                let startY = Math.random() * (arenaHeight - 200) + 90;
+                el.style.left = `${startX}px`;
+                el.style.top = `${startY}px`;
+
+                el.vx = (Math.random() - 0.5) * 1.6;
+                el.vy = (Math.random() - 0.5) * 1.6;
+
+                arena.appendChild(el);
+                setupDragAndDrop(el, arena);
+            });
+
+            function floatElements() {
+                const elements = arena.getElementsByClassName('floating-item');
+                const currentWidth = arena.clientWidth;
+                const currentHeight = arena.clientHeight;
+
+                for (let el of elements) {
+                    if (el.dataset.isDragging === "true") continue;
+
+                    let x = parseFloat(el.style.left);
+                    let y = parseFloat(el.style.top);
+
+                    x += el.vx;
+                    y += el.vy;
+
+                    // Bounce vectors off outer browser limits
+                    if (x <= 10 || x >= currentWidth - 140) el.vx *= -1;
+                    if (y <= 80 || y >= currentHeight - 110) el.vy *= -1;
+
+                    x = Math.max(10, Math.min(x, currentWidth - 140));
+                    y = Math.max(80, Math.min(y, currentHeight - 110));
+
+                    el.style.left = `${x}px`;
+                    el.style.top = `${y}px`;
+                }
+                requestAnimationFrame(floatElements);
+            }
+            requestAnimationFrame(floatElements);
+        }
+
+        function setupDragAndDrop(el, arena) {
+            let active = false;
+            let currentX, currentY, initialX, initialY;
+
+            el.addEventListener('touchstart', dragStart, {passive: false});
+            el.addEventListener('touchend', dragEnd, {passive: false});
+            el.addEventListener('touchmove', drag, {passive: false});
+            el.addEventListener('mousedown', dragStart, {passive: false});
+            el.addEventListener('mouseup', dragEnd, {passive: false});
+            window.addEventListener('mousemove', drag, {passive: false});
+
+            function dragStart(e) {
+                initAudio(); // Starts soft drum engine on first user contact
+
+                if (el.classList.contains('matched')) return;
+                
+                let clientX = e.type === "touchstart" ? e.touches[0].clientX : e.clientX;
+                let clientY = e.type === "touchstart" ? e.touches[0].clientY : e.clientY;
+
+                el.dataset.isDragging = "true";
+                initialX = clientX - (parseFloat(el.style.left) || 0);
+                initialY = clientY - (parseFloat(el.style.top) || 0);
+                
+                if (e.target === el || el.contains(e.target)) {
+                    active = true;
+                }
+            }
+
+            function dragEnd(e) {
+                if (!active) return;
+                active = false;
+                el.dataset.isDragging = "false";
+                checkCollisions(el, arena);
+            }
+
+            function drag(e) {
+                if (!active) return;
+                e.preventDefault();
+
+                let clientX = e.type === "touchmove" ? e.touches[0].clientX : e.clientX;
+                let clientY = e.type === "touchmove" ? e.touches[0].clientY : e.clientY;
+
+                currentX = clientX - initialX;
+                currentY = clientY - initialY;
+
+                currentX = Math.max(10, Math.min(currentX, arena.clientWidth - 140));
+                currentY = Math.max(80, Math.min(currentY, arena.clientHeight - 110));
+
+                el.style.left = `${currentX}px`;
+                el.style.top = `${currentY}px`;
+            }
+        }
+
+        function checkCollisions(draggedEl, arena) {
+            const items = arena.getElementsByClassName('floating-item');
+            const r1 = draggedEl.getBoundingClientRect();
+
+            for (let targetEl of items) {
+                if (targetEl === draggedEl || targetEl.classList.contains('matched')) continue;
+
+                const r2 = targetEl.getBoundingClientRect();
+                const isOverlapping = !(r1.right < r2.left || 
+                                        r1.left > r2.right || 
+                                        r1.bottom < r2.top || 
+                                        r1.top > r2.bottom);
+
+                if (isOverlapping) {
+                    if (draggedEl.dataset.id === targetEl.dataset.id && 
+                        draggedEl.dataset.type !== targetEl.dataset.type) {
+                        
+                        draggedEl.classList.add('matched');
+                        targetEl.classList.add('matched');
+                        
+                        playSuccessSound();
+                        handleScore();
+                        break;
+                    }
+                }
+            }
+        }
+
+        function spawnConfetti() {
+            const arena = document.getElementById('game-arena');
+            const colors = ['#ffeb3b', '#ff5722', '#4caf50', '#00bcd4', '#e91e63'];
+            for(let i=0; i<100; i++) {
+                const confetti = document.createElement('div');
+                confetti.classList.add('confetti');
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.left = Math.random() * arena.clientWidth + 'px';
+                confetti.style.top = '-20px';
+                confetti.style.animationDuration = (Math.random() * 2 + 1.5) + 's';
+                confetti.style.animationDelay = (Math.random() * 0.8) + 's';
+                arena.appendChild(confetti);
+            }
+        }
+
+        function handleScore() {
+            score++;
+            
+            // Calculate and display percentage tracking
+            const percentage = (score / totalMatchesNeeded) * 100;
+            document.getElementById('progress-bar').style.width = `${percentage}%`;
+
+            if (score === totalMatchesNeeded) {
+                playVictoryRoll();
+                spawnConfetti();
+
+                setTimeout(() => {
+                    document.getElementById('victory-screen').style.display = 'flex';
+                }, 1800);
+            }
+        }
+
+        window.onload = () => {
+            initArena();
+        };
+    </script>
+</body>
+</html>
